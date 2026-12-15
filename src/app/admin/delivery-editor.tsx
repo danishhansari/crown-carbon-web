@@ -4,7 +4,7 @@ import { PageControls } from "@/components/ui/page-controls";
 import { cataloguePage, catalogueRequest, categories } from "@/lib/catalogue";
 import { dispatchDate, ManagedOrder } from "@/lib/past-orders";
 
-export function DeliveryEditor({adminKey}:{adminKey:string}) {
+export function DeliveryEditor({adminKey,onError}:{adminKey:string; onError:(error:unknown)=>void}) {
   const [files,setFiles]=useState<File[]>([]);
   const [busy,setBusy]=useState(false);
   const [notice,setNotice]=useState("");
@@ -25,7 +25,7 @@ export function DeliveryEditor({adminKey}:{adminKey:string}) {
   async function load(target: number) {
     setBusy(true); setNotice("");
     try { await refresh(target); }
-    catch { setNotice("Could not load past orders. Try refreshing the list."); }
+    catch (error) { onError(error); setNotice("Could not load past orders. Try refreshing the list."); }
     finally { setBusy(false); }
   }
   async function publish(event:FormEvent<HTMLFormElement>) {
@@ -44,7 +44,7 @@ export function DeliveryEditor({adminKey}:{adminKey:string}) {
       form.reset(); setFiles([]);
       setNotice("Order #"+saved.id+" published.");
       try { await refresh(1); } catch { setNotice("Order published. Refresh the list to see it."); }
-    } catch(e) {setNotice(e instanceof Error?e.message:"Could not save the order.");}
+    } catch(e) {onError(e); setNotice(e instanceof Error?e.message:"Could not save the order.");}
     finally {setBusy(false);}
   }
   async function remove(order:ManagedOrder) {
@@ -55,7 +55,7 @@ export function DeliveryEditor({adminKey}:{adminKey:string}) {
       setEntries(previous=>previous.filter(item=>item.id!==order.id));
       setNotice("Order removed.");
       try { await refresh(page); } catch { setNotice("Order removed. Refresh the list to update the page."); }
-    } catch(e) {setNotice(e instanceof Error?e.message:"Could not remove this order.");}
+    } catch(e) {onError(e); setNotice(e instanceof Error?e.message:"Could not remove this order.");}
     finally {setBusy(false);}
   }
   return <details className="cc-delivery-admin" onToggle={e=>{

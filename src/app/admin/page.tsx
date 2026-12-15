@@ -5,7 +5,7 @@ import { QuoteLeads } from "./quote-leads";
 import { DeliveryEditor } from "./delivery-editor";
 import { FormEvent, useState } from "react";
 import { PageControls } from "@/components/ui/page-controls";
-import { cataloguePage, catalogueRequest, categories, Product } from "@/lib/catalogue";
+import { AdminPasswordError, cataloguePage, catalogueRequest, categories, Product } from "@/lib/catalogue";
 
 function newProduct(): Product {
   return {id: crypto.randomUUID(), category: "carbon-brushes", name:"", description:"", specifications:"",
@@ -15,6 +15,8 @@ const messageOf = (e: unknown) => e instanceof Error ? e.message : "Please try a
 
 export default function Admin() {
   const [key, setKey] = useState("");
+  const [needsPassword,setNeedsPassword] = useState(false);
+  const [loginNotice,setLoginNotice] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [rows, setRows] = useState<Product[] | null>(null);
   const [page, setPage] = useState(1);
@@ -26,14 +28,30 @@ export default function Admin() {
   const [notice, setNotice] = useState("");
   const headers = {"X-Admin-Key": key};
 
-  async function refresh(target: number) {
-    const result = await cataloguePage<Product>("admin/products", target, {headers});
+  function checkPassword(error: unknown) {
+    if (error instanceof AdminPasswordError) {
+      setLoginNotice(""); setShowPassword(false); setNeedsPassword(true);
+    }
+  }
+  async function signIn(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const password = String(new FormData(event.currentTarget).get("password") || "").trim();
+    setBusy(true); setLoginNotice("");
+    try {
+      await refresh(needsPassword ? page : 1, password);
+      setKey(password); setNeedsPassword(false); setShowPassword(false);
+      setNotice(needsPassword ? "Signed in. You can retry your last action." : "");
+    } catch (error) { setLoginNotice(messageOf(error)); }
+    finally { setBusy(false); }
+  }
+  async function refresh(target: number, password = key) {
+    const result = await cataloguePage<Product>("admin/products", target, {headers: {"X-Admin-Key": password}});
     setRows(result.items); setPage(target); setHasNext(result.has_next);
   }
   async function load(target: number) {
     setBusy(true); setNotice("");
     try {await refresh(target);}
-    catch (e) {setNotice(messageOf(e));}
+    catch (e) {checkPassword(e); setNotice(messageOf(e));}
     finally {setBusy(false);}
   }
   function edit(row: Product | null) {setItem(row); setGrades(row ? readBrushGrades(row.specifications).join(", ") : ""); setPhoto(null); setNotice("");}
@@ -54,7 +72,7 @@ export default function Admin() {
       setNotice(details.published ? "Published to the catalogue." : "Saved as a draft.");
       try {await refresh(revision ? page : 1);}
       catch {setNotice("Saved. Refresh the list to get the latest photo.");}
-    } catch (e) {setNotice(messageOf(e));}
+    } catch (e) {checkPassword(e); setNotice(messageOf(e));}
     finally {setBusy(false);}
   }
   function field(label:string, prop:"name"|"name_hi"|"description"|"description_hi"|"specifications"|"specifications_hi", multiline=false) {
@@ -63,19 +81,20 @@ export default function Admin() {
       onChange:(e: React.ChangeEvent<HTMLInputElement|HTMLTextAreaElement>) => setItem({...item,[prop]:e.target.value})};
     return <label>{label}{multiline ? <textarea rows={3} {...props}/> : <input {...props}/>}</label>;
   }
-  if (rows === null) return <main className="owner-login">
+  return <>
+  {(rows === null || needsPassword) && <main className="owner-login">
     <a href="/" className="shop-brand"><img src="/crown-carbon-brush.png" alt="Crown Carbon Brush" width="992" height="216"/></a>
-    <form onSubmit={event=>{event.preventDefault();load(1);}}>
-      <h1>Workshop sign-in</h1><p>Manage your brushes and past orders.</p>
+    <form onSubmit={signIn}>
+      <h1>Workshop sign-in</h1><p>{needsPassword ? "Enter your current workshop password to continue. Your form and selected files are still here." : "Manage your brushes and past orders."}</p>
       <label htmlFor="owner-password">Password</label>
-      <div className="password-input"><input id="owner-password" type={showPassword ? "text" : "password"} required autoComplete="current-password" value={key} onChange={e=>setKey(e.target.value)}/>
+      <div className="password-input"><input id="owner-password" type={showPassword ? "text" : "password"} required autoComplete="current-password" name="password" disabled={busy}/>
         <button type="button" aria-label={showPassword ? "Hide password" : "Show password"} onClick={()=>setShowPassword(!showPassword)}>{showPassword ? <EyeOff size={19}/> : <Eye size={19}/>}</button></div>
-      {notice && <p className="cc-notice" role="status">{notice}</p>}
+      {loginNotice && <p className="cc-notice" role="alert">{loginNotice}</p>}
       <button className="cc-action" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
     </form>
     <a href="/" className="login-back">← Back to the workshop</a>
-  </main>;
-  return <main className="cc-admin"><a href="/">← View website</a><h1>Catalogue admin</h1>
+  </main>}
+  {rows !== null && <div hidden={needsPassword}><main className="cc-admin"><a href="/">← View website</a><h1>Catalogue admin</h1>
     {notice && <p className="cc-notice" role="status">{notice}</p>}
     {item ? <form onSubmit={save}><fieldset disabled={busy}><h2>{item.revision ? "Edit product" : "Add product"}</h2>
       {field("Product name","name")}
@@ -93,7 +112,8 @@ export default function Admin() {
       <ul>{rows.map(row=><li key={row.id}><div><strong>{row.name}</strong><small>{row.published ? "Published" : "Draft"}</small></div><button disabled={busy} onClick={()=>edit(row)}>Edit<span className="sr-only"> {row.name}</span></button></li>)}</ul>
       <PageControls page={page} hasNext={hasNext} busy={busy} onPage={load}/>
       <QuoteLeads adminKey={key}/>
-      <DeliveryEditor adminKey={key}/>
+      <DeliveryEditor adminKey={key} onError={checkPassword}/>
     </>}
-  </main>;
+  </main></div>}
+  </>;
 }

@@ -13,10 +13,15 @@ export type Product = {
   published: boolean; image_url: string; revision: number;
 };
 
+export class AdminPasswordError extends Error {
+  constructor() { super("The workshop password was not accepted. Enter the current admin password."); }
+}
+
 export async function catalogueRequest(path: string, options: RequestInit = {}) {
   const base = getApiBaseUrl();
   if (!base) throw new Error("The catalogue API address has not been configured.");
   const res = await fetch(base + "/api/" + path, { cache: "no-store", ...options });
+  if (res.status === 401 && new Headers(options.headers).has("X-Admin-Key")) throw new AdminPasswordError();
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
     throw new Error(typeof data.detail === "string" ? data.detail : "The catalogue request failed.");
