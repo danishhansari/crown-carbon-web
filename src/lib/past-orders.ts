@@ -2,6 +2,7 @@ export type PastOrder = {
   id: number;
   title: string;
   image_url: string;
+  media?: { url: string; kind: "image" | "video" }[];
   category: string | null;
   description: string;
   batch_size: number | null;

@@ -1,6 +1,38 @@
 "use client";
+import { useRef, useState } from "react";
 import { categories } from "@/lib/catalogue";
 import { dispatchDate, PastOrder } from "@/lib/past-orders";
+
+function OrderGallery({batch, hi}: {batch: PastOrder; hi: boolean}) {
+  const media = batch.media?.length ? batch.media : [{url: batch.image_url, kind: "image"}];
+  const track = useRef<HTMLDivElement>(null);
+  const [active, setActive] = useState(0);
+  function slide(index: number) {
+    const el = track.current;
+    if (el) el.scrollTo({left: el.clientWidth * index, behavior: "instant"});
+  }
+  return <div className="batch-gallery" role="region" aria-label={batch.title}>
+    <div className="batch-track" ref={track} tabIndex={media.length > 1 ? 0 : undefined}
+      onScroll={event=>{
+        const el=event.currentTarget;
+        const index=Math.round(el.scrollLeft / el.clientWidth);
+        setActive(index);
+        Array.from(el.children).forEach((child,i)=>{ if(i!==index) child.querySelector("video")?.pause(); });
+      }}>
+      {media.map((item,i)=><div className="batch-slide" key={item.url}>
+        {item.kind==="video" ? <video controls playsInline preload="none" aria-label={batch.title+" · "+(i+1)}>
+          <source src={item.url} type="video/mp4"/>
+        </video> : <img src={item.url} loading="lazy" alt={batch.title+" · "+(i+1)}/>}
+      </div>)}
+    </div>
+    {batch.is_sample && <span className="batch-sample">{hi ? "नमूना ऑर्डर" : "Sample order"}</span>}
+    {media.length>1 && <div className="batch-navigation">
+      <button type="button" disabled={!active} aria-label={hi?"पिछला":"Previous slide"} onClick={()=>slide(active-1)}>←</button>
+      <output aria-live="polite">{active+1} / {media.length}</output>
+      <button type="button" disabled={active===media.length-1} aria-label={hi?"अगला":"Next slide"} onClick={()=>slide(active+1)}>→</button>
+    </div>}
+  </div>;
+}
 
 type Props = { orders: PastOrder[]; lang: "en" | "hi"; category: string; onCategory: (category: string) => void };
 export function DeliverySection({ orders, lang, category, onCategory }: Props) {
@@ -13,10 +45,7 @@ export function DeliverySection({ orders, lang, category, onCategory }: Props) {
       const isPreview = batch.is_sample;
       const title = isPreview ? (hi ? "कार्बन ब्रश" : "Carbon brushes") : batch.title;
       return <figure className="order-entry" key={batch.id}>
-        <div className="order-photo">
-          <img src={batch.image_url} alt={batch.title} loading="lazy"/>
-          {isPreview && <span>{hi ? "नमूना ऑर्डर" : "Sample order"}</span>}
-        </div>
+        <OrderGallery batch={batch} hi={hi}/>
         <figcaption><h2>{title}</h2>
           {(batch.batch_size || batch.dispatch_month) && <dl>
             {batch.batch_size && <div><dt>{hi ? "बैच की मात्रा" : "Batch size"}</dt><dd>{batch.batch_size.toLocaleString(hi?"hi-IN":"en-IN")} {hi?"पीस":"pieces"}</dd></div>}

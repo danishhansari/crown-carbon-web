@@ -55,17 +55,23 @@ async def save_upload(
     section: str,
     slot_key: str,
     settings: Settings,
+    *,
+    gallery: bool = False,
 ) -> StoredFile:
     original_name = Path(file.filename or "upload.jpg").name
     ext = Path(original_name).suffix.lower()
-    if ext not in ALLOWED_EXTENSIONS:
+    extensions = ALLOWED_EXTENSIONS
+    if gallery:
+        extensions = {k: v for k, v in extensions.items() if k != ".svg"}
+        extensions[".mp4"] = "video/mp4"
+    if ext not in extensions:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Unsupported file extension '{ext}'. Allowed: {', '.join(sorted(ALLOWED_EXTENSIONS))}",
+            detail=f"Unsupported file extension '{ext}'. Allowed: {', '.join(sorted(extensions))}",
         )
 
-    content_type = (file.content_type or ALLOWED_EXTENSIONS[ext]).lower()
-    if content_type not in ALLOWED_CONTENT_TYPES:
+    content_type = (file.content_type or extensions[ext]).lower()
+    if content_type not in (set(extensions.values()) | {"image/jpg"}) or (gallery and content_type.replace("image/jpg", "image/jpeg") != extensions[ext]):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Unsupported content type '{content_type}'.",
@@ -87,12 +93,28 @@ async def save_upload(
     safe_section = sanitize_segment(section)
     safe_slot = sanitize_segment(slot_key)
     storage_key = f"{safe_section}/{safe_slot}-{uuid.uuid4().hex[:10]}{ext}"
-    normalized_mime = ALLOWED_EXTENSIONS[ext]
+    normalized_mime = extensions[ext]
+    if normalized_mime == "video/mp4":
+        validate_gallery_video(data)
 
     if settings.storage_backend.lower() == "s3":
         return _save_to_s3(data, storage_key, normalized_mime, size_bytes, settings)
 
     return _save_to_local(data, storage_key, normalized_mime, size_bytes, settings)
+
+
+def validate_gallery_video(data: bytes) -> None:
+    import av
+    from io import BytesIO
+
+    try:
+        with av.open(BytesIO(data)) as container:
+            if "mp4" not in container.format.name.split(",") or not container.streams.video:
+                raise ValueError
+            if not container.duration or not 0 < container.duration <= 30 * av.time_base:
+                raise HTTPException(422, "Choose an MP4 video up to 30 seconds long.")
+    except (ValueError, OSError):
+        raise HTTPException(422, "Choose a readable MP4 video.")
 
 
 def _save_to_local(

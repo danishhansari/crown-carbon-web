@@ -23,6 +23,7 @@ class MediaAsset(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     past_order = relationship("PastOrder", back_populates="asset", uselist=False, cascade="all, delete-orphan")
+    gallery = relationship("OrderGalleryItem", order_by="OrderGalleryItem.id", cascade="all, delete-orphan")
     section = Column(String(40), nullable=False, index=True)  # product | hero | about
     slot_key = Column(String(80), nullable=False, index=True)
     title = Column(String(160), nullable=False, default="")
@@ -104,3 +105,14 @@ class PastOrder(Base):
     dispatch_month = Column(String(7), nullable=False)
 
     asset = relationship("MediaAsset", back_populates="past_order")
+
+class OrderGalleryItem(Base):
+    __tablename__ = "order_gallery_items"
+
+    id = Column(Integer, primary_key=True)
+    asset_id = Column(Integer, ForeignKey("media_assets.id", ondelete="CASCADE"), nullable=False, index=True)
+    storage_backend = Column(String(20), nullable=False)
+    storage_key = Column(String(255), nullable=False)
+    public_url = Column(String(500), nullable=False)
+    mime_type = Column(String(80), nullable=False)
+    size_bytes = Column(Integer, nullable=False)

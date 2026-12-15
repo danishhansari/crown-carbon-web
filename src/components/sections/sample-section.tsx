@@ -1,3 +1,4 @@
+import { workshopWhatsApp } from "@/lib/workshop";
 import { Package, Ruler, Hammer, Truck, ArrowUpRight } from "lucide-react";
 
 const steps = [
@@ -11,7 +12,7 @@ export function SampleSection({lang}:{lang:"en"|"hi"}) {
   const hi = lang === "hi";
   return <section id="match" className="brush-process"><div className="shop-width">
     <div className="process-title"><h2>{hi?"खास माप का ब्रश कैसे बनता है":"Matching an unusual size"}</h2>
-      <a href="https://wa.me/917400202234">{hi?"वर्कशॉप से बात करें":"Talk to the workshop"} <ArrowUpRight size={17}/></a></div>
+      <a href={workshopWhatsApp}>{hi?"वर्कशॉप से बात करें":"Talk to the workshop"} <ArrowUpRight size={17}/></a></div>
     <div className="sizing-guide">
       <img src="/assets/carbon_image/carbonheader.jpeg" loading="lazy" alt={hi?"कॉपर तार और टर्मिनल वाला कार्बन ब्रश":"Carbon brush with copper leads and a terminal"}/>
       <p>{hi?"सामान्य ब्रश के लिए माप, ग्रेड और मात्रा बताएँ। अगर माप पता नहीं है या ब्रश खास आकार का है, तो हम आपके सैंपल से मिलान करते हैं।":"For a standard brush, tell us the size, grade and quantity. When the size is unusual or unknown, we match the replacement to your original brush."} <a className="quote-guide-link" href="/guides/carbon-brush-quote">{hi?"कोटेशन के लिए क्या भेजें":"What to send for a quote"} ↗</a></p>

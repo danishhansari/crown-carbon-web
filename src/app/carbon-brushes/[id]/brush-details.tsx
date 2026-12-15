@@ -1,4 +1,5 @@
 "use client";
+import { workshopWhatsApp } from "@/lib/workshop";
 import { useMemo, useState } from "react";
 import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
@@ -23,7 +24,7 @@ export default function BrushDetails({product}: {product: Product}) {
               <ul>{grades.map(grade=><li key={grade}>{grade}</li>)}</ul></div>}
             <p>{hi ? "कोटेशन के लिए साइज़ और मात्रा भेजें।" : "For a quote, share the brush size and quantity. You can send a sample photo on WhatsApp."}</p>
             <div className="cc-tools"><a className="cc-action" href="#contact">{hi ? "कोटेशन माँगें" : "Request a quote"}</a>
-              <a href={"https://wa.me/917400202234?text="+encodeURIComponent(prefill.message)}>WhatsApp ↗</a></div>
+              <a href={workshopWhatsApp+"?text="+encodeURIComponent(prefill.message)}>WhatsApp ↗</a></div>
           </div></article>
       </section>
       <ContactSection lang={lang} prefill={prefill}/>

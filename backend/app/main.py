@@ -205,11 +205,11 @@ def create_app() -> FastAPI:
         asset = db.query(MediaAsset).filter(MediaAsset.id == media_id).first()
         if asset is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Media asset not found.")
-        backend = asset.storage_backend
-        key = asset.storage_key
+        files = [(item.storage_backend, item.storage_key) for item in [asset, *asset.gallery]]
         db.delete(asset)
         db.commit()
-        delete_stored_file(backend, key, settings)
+        for backend, key in files:
+            delete_stored_file(backend, key, settings)
 
     @application.post(
         "/api/inquiries",

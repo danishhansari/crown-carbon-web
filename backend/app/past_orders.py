@@ -1,17 +1,16 @@
 from datetime import datetime
-from pathlib import Path
 import re
-from typing import Optional
+from typing import List, Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from .config import get_settings
 from .database import get_db
 from .pagination import PageNumber, page_result, page_rows
-from .models import MediaAsset, PastOrder
+from .models import MediaAsset, OrderGalleryItem, PastOrder
 from .schemas import ALLOWED_CATEGORIES
 from .storage import delete_stored_file, resolve_public_url, save_upload
 
@@ -34,13 +33,18 @@ def serialize(asset, private=False):
                   category=order.category if order else None, description=order.description if order else caption,
                   batch_size=order.batch_size if order else size, dispatch_month=order.dispatch_month if order else month,
                   is_sample=asset.slot_key == "local-preview-carbon-brush-sample")
+    result["media"] = [
+        {"url": resolve_public_url(item.public_url, get_settings()),
+         "kind": "video" if item.mime_type.startswith("video/") else "image"}
+        for item in [asset, *asset.gallery]
+    ]
     if private:
         result["user_id"] = order.user_id if order else None
     return result
 
 
 def list_orders(db, page, private=False, category=""):
-    rows = db.query(MediaAsset).options(joinedload(MediaAsset.past_order)).filter_by(section="delivery")
+    rows = db.query(MediaAsset).options(joinedload(MediaAsset.past_order), selectinload(MediaAsset.gallery)).filter_by(section="delivery")
     if category:
         rows = rows.join(MediaAsset.past_order).filter(PastOrder.category == category)
     items, more = page_rows(rows.order_by(MediaAsset.updated_at.desc(), MediaAsset.id.desc()), page)
@@ -66,11 +70,11 @@ def past_orders_router(require_admin):
                       category: str = Form(...), batch_size: int = Form(..., ge=1, le=999999999),
                       dispatch_month: str = Form(..., pattern=r"^[0-9]{4}-(0[1-9]|1[0-2])$"),
                       description: str = Form("", max_length=2000), user_id: Optional[str] = Form(None, max_length=120),
-                      file: UploadFile = File(...), db: Session = Depends(get_db)):
+                      file: List[UploadFile] = File(...), db: Session = Depends(get_db)):
         if not title.strip() or category not in ALLOWED_CATEGORIES:
             raise HTTPException(422, "Enter a title and choose a category.")
-        if Path(file.filename or "").suffix.lower() not in (".png", ".jpg", ".jpeg", ".webp"):
-            raise HTTPException(422, "Choose a JPEG, PNG or WebP image.")
+        if len(file) > 8:
+            raise HTTPException(422, "Choose up to 8 photos or videos per order.")
         slot = str(request_id)
         def existing():
             return db.query(MediaAsset).filter_by(section="delivery", slot_key=slot).first()
@@ -78,18 +82,22 @@ def past_orders_router(require_admin):
         if previous:
             return serialize(previous, True)
         settings = get_settings()
-        stored = await save_upload(file, "delivery", slot, settings)
-        asset = MediaAsset(section="delivery", slot_key=slot, title=title.strip(), alt_text=title.strip(),
-                           storage_backend=stored.storage_backend, storage_key=stored.storage_key,
-                           public_url=stored.public_url, mime_type=stored.mime_type, size_bytes=stored.size_bytes)
-        asset.past_order = PastOrder(category=category, description=description.strip(), batch_size=batch_size,
-                                     dispatch_month=dispatch_month, user_id=(user_id or "").strip() or None)
-        db.add(asset)
+        uploads = []
         try:
+            for attachment in file:
+                uploads.append(await save_upload(attachment, "delivery", slot, settings, gallery=True))
+            cover, *remaining = uploads
+            asset = MediaAsset(section="delivery", slot_key=slot, title=title.strip(), alt_text=title.strip(),
+                               **vars(cover))
+            asset.gallery = [OrderGalleryItem(**vars(item)) for item in remaining]
+            asset.past_order = PastOrder(category=category, description=description.strip(), batch_size=batch_size,
+                                         dispatch_month=dispatch_month, user_id=(user_id or "").strip() or None)
+            db.add(asset)
             db.commit()
         except Exception as error:
             db.rollback()
-            delete_stored_file(stored.storage_backend, stored.storage_key, settings)
+            for stored in uploads:
+                delete_stored_file(stored.storage_backend, stored.storage_key, settings)
             if isinstance(error, IntegrityError):
                 winner = existing()
                 if winner:

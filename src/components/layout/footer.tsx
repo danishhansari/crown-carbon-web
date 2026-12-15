@@ -1,6 +1,7 @@
 import { workshopEmail } from "@/lib/workshop";
 import { ArrowUpRight } from "lucide-react";
 
+import { WhatsAppButton } from "@/components/ui/whatsapp-button";
 import { CookieChoice } from "./cookie-choice";
 
 export function Footer({lang}: {lang:"en"|"hi"}) {
@@ -16,5 +17,5 @@ export function Footer({lang}: {lang:"en"|"hi"}) {
       <CookieChoice lang={lang}/>
       <a href={"mailto:" + workshopEmail}>{workshopEmail} <ArrowUpRight size={15}/></a>
     </div>
-  </div></footer>;
+  </div><WhatsAppButton lang={lang}/></footer>;
 }
