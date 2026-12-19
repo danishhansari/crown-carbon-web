@@ -2,6 +2,7 @@
 import { Eye, EyeOff } from "lucide-react";
 import { readBrushGrades, setBrushGrades } from "@/lib/brush-grades";
 import { QuoteLeads } from "./quote-leads";
+import { MediaGallery } from "@/components/ui/media-gallery";
 import { DeliveryEditor } from "./delivery-editor";
 import { FormEvent, useState } from "react";
 import { PageControls } from "@/components/ui/page-controls";
@@ -58,6 +59,7 @@ export default function Admin() {
   async function save(event: FormEvent) {
     event.preventDefault();
     if (!item) return;
+    if (!item.revision && !photo) { setNotice("Choose a product photo."); return; }
     setBusy(true); setNotice("");
     try {
       const {id, revision, image_url: _image, ...details} = item;
@@ -102,8 +104,18 @@ export default function Admin() {
       {field("Description","description",true)}
       {item.category === "carbon-brushes" ? <label>Grades · separate codes with commas<input value={grades} maxLength={500} placeholder="EG251, MC79, SG30" onChange={e=>setGrades(e.target.value)}/></label> : field("Technical details · optional","specifications",true)}
       <details><summary>Hindi translation · optional</summary>{field("Hindi name","name_hi")}{field("Hindi description","description_hi",true)}{item.category !== "carbon-brushes" && field("Hindi technical details","specifications_hi",true)}</details>
-      {item.image_url && <img src={item.image_url} alt={item.name} width="160"/>}
-      <label>{item.revision ? "Replace photo · optional" : "Product photo"}<input type="file" accept="image/jpeg,image/png,image/webp" required={!item.revision} onChange={e=>setPhoto(e.target.files?.[0] || null)}/></label>
+      {item.image_url && <MediaGallery title={item.name} media={[{url:item.image_url,kind:"image"}]}/>}
+      <div className="order-pickers"><strong>{item.revision ? "Replace photo · optional" : "Product photo"}</strong>
+        {["Photo library","Browse files"].map((label,i)=><label key={label}>{label}
+          <input type="file" accept={i===0 ? "image/*" : undefined} onChange={e=>{
+            const file=e.target.files?.[0]; e.target.value="";
+            if (!file) return;
+            if (!/[.](jpe?g|png|webp)$/i.test(file.name)) {setNotice("Choose a JPEG, PNG or WebP photo.");return;}
+            setPhoto(file);setNotice("");
+          }}/>
+        </label>)}
+        {photo && <small>{photo.name}</small>}
+      </div>
       <label><input type="checkbox" checked={item.published} onChange={e=>setItem({...item,published:e.target.checked})}/> Show in public catalogue</label>
       <div className="cc-tools"><button className="cc-action">Save product</button><button type="button" onClick={()=>edit(null)}>Cancel</button></div>
     </fieldset></form> : <>

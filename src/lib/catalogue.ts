@@ -22,6 +22,7 @@ export async function catalogueRequest(path: string, options: RequestInit = {}) 
   if (!base) throw new Error("The catalogue API address has not been configured.");
   const res = await fetch(base + "/api/" + path, { cache: "no-store", ...options });
   if (res.status === 401 && new Headers(options.headers).has("X-Admin-Key")) throw new AdminPasswordError();
+  if ((res.status === 404 || res.status === 405) && path === "admin/past-orders/gallery") throw new Error("Gallery uploads need the updated workshop API. Your selected files are still here.");
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
     throw new Error(typeof data.detail === "string" ? data.detail : "The catalogue request failed.");

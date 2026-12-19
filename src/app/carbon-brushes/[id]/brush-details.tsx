@@ -1,6 +1,7 @@
 "use client";
 import { workshopWhatsApp } from "@/lib/workshop";
 import { useMemo, useState } from "react";
+import { MediaGallery } from "@/components/ui/media-gallery";
 import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
 import { ContactSection } from "@/components/sections/contact-section";
@@ -18,7 +19,7 @@ export default function BrushDetails({product}: {product: Product}) {
     <main>
       <section className="cc-inner brush-detail">
         <a href="/#products">{hi ? "← ब्रश सूची" : "← Brush catalogue"}</a>
-        <article className="brush-listing"><figure><img src={product.image_url} alt={name}/></figure>
+        <article className="brush-listing"><figure><MediaGallery title={name} media={[{url:product.image_url,kind:"image"}]} hi={hi}/></figure>
           <div className="brush-copy"><h1>{name}</h1><p>{hi && product.description_hi || product.description}</p>
             {grades.length > 0 && <div className="brush-grades"><h2>{hi ? "ग्रेड" : "Brush grades"}</h2>
               <ul>{grades.map(grade=><li key={grade}>{grade}</li>)}</ul></div>}

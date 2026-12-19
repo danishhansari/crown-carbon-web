@@ -10,7 +10,7 @@ export type PastOrder = {
   is_sample: boolean;
 };
 
-export type ManagedOrder = PastOrder & { user_id: string | null };
+export type ManagedOrder = PastOrder & { revision?: string; user_id: string | null };
 
 export function dispatchDate(month: string, lang: "en" | "hi") {
   return new Intl.DateTimeFormat(lang === "hi" ? "hi-IN" : "en-IN", {

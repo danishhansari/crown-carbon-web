@@ -306,6 +306,23 @@ class BackendApiTests(unittest.TestCase):
         self.assertEqual(public[0]["batch_size"], 250)
         self.assertEqual(public[0]["description"], "Replacement batch")
         self.assertNotIn("user_id", public[0])
+        edit_path = "/api/admin/past-orders/" + str(order["id"])
+        def edit(revision, replace=False):
+            changes = dict(fields, revision=revision, title="EG-224", replace_gallery=str(replace))
+            data, mime = _build_multipart_body(changes, "file", "second.jpg", "image/jpeg", photo)
+            return self.request("PUT", edit_path, headers={**headers, "content-type": mime}, raw_body=data)
+
+        status, _, body = edit(order["revision"])
+        self.assertEqual(status, 200, body)
+        edited = json.loads(body)
+        self.assertEqual(edit(order["revision"])[0], 409)
+        published = json.loads(self.request("GET", "/api/past-orders")[2])[0]
+        self.assertEqual(published["title"], "EG-224")
+        self.assertEqual(len(published["media"]), 2)
+        self.assertEqual(published["media"][0]["url"], order["image_url"])
+        status, _, body = edit(edited["revision"], replace=True)
+        self.assertEqual(status, 200, body)
+        self.assertEqual(len(json.loads(body)["media"]), 1)
         self.assertEqual(self.request("DELETE", "/api/media/" + str(order["id"]), headers=headers)[0], 204)
         self.assertEqual(json.loads(self.request("GET", "/api/past-orders")[2]), [])
 
