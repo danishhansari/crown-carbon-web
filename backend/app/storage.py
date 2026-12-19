@@ -9,7 +9,10 @@ from typing import Dict
 
 from fastapi import HTTPException, UploadFile, status
 
+from starlette.concurrency import run_in_threadpool
+
 from .config import Settings
+from .watermark import FORMATS, brand_photo
 
 ALLOWED_EXTENSIONS: Dict[str, str] = {
     ".png": "image/png",
@@ -94,7 +97,10 @@ async def save_upload(
     safe_slot = sanitize_segment(slot_key)
     storage_key = f"{safe_section}/{safe_slot}-{uuid.uuid4().hex[:10]}{ext}"
     normalized_mime = extensions[ext]
-    if normalized_mime == "video/mp4":
+    if normalized_mime in FORMATS:
+        data = await run_in_threadpool(brand_photo, data, normalized_mime)
+        size_bytes = len(data)
+    elif normalized_mime == "video/mp4":
         validate_gallery_video(data)
 
     if settings.storage_backend.lower() == "s3":

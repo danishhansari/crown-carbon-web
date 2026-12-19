@@ -406,7 +406,7 @@ class BackendApiTests(unittest.TestCase):
         self.assertEqual([image["slot_key"] for image in hero], ["hero-1"])
 
     def test_upload_and_delete_media(self) -> None:
-        png_bytes = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"
+        png_bytes = (BACKEND_DIR.parent / "public/product-imgs/slip_ring_unit.png").read_bytes()
         multipart_body, content_type = _build_multipart_body(
             fields={
                 "section": "product",
@@ -433,6 +433,16 @@ class BackendApiTests(unittest.TestCase):
         self.assertEqual(upload_status, 201, upload_body.decode("utf-8", "ignore"))
         uploaded = json.loads(upload_body)
         self.assertIn("/uploads/product/carbon-brushes-", uploaded["url"])
+        from PIL import Image, ImageChops
+        from io import BytesIO
+        stored = Path(self.tmp_dir.name) / "uploads" / uploaded["storage_key"]
+        with Image.open(BytesIO(png_bytes)) as original, Image.open(stored) as branded:
+            self.assertEqual(original.size, branded.size)
+            diff = ImageChops.difference(original.convert("RGB"), branded.convert("RGB")).getbbox()
+            self.assertIsNotNone(diff)
+            self.assertGreater(diff[0], original.width * 0.7)
+            self.assertGreater(diff[1], original.height * 0.7)
+        self.assertEqual(uploaded["size_bytes"], stored.stat().st_size)
 
         delete_status, _, _ = self.request(
             "DELETE",
